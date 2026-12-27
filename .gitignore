@@ -1,0 +1,7 @@
+source/node_modules/
+source/build/
+source/dist/
+source/public/tree.bin
+source/public/tree.bin.gz
+source/screenshots/
+source/.vite/
