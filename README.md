@@ -1,6 +1,6 @@
 # 橙序 ORANGEA · 一棵长在汇编里的橙树
 
-**🌐 在线观看 GitHub Pages：<https://guoyunfeifeifei.github.io/asm-orange-tree/>**
+**🌐 在线观看 GitHub Pages：<https://guoyunfeifeifei.github.io/asm-orange-tree-pages/>**
 
 > **只画这棵树。** 没有界面、没有文字浮层、没有草丛野花、没有远景果园，也没有任何第二主体。
 > 一棵由手写 x86-64 汇编逐顶点生成的瓦伦西亚甜橙，单独站在一束午后暖光里。
@@ -86,7 +86,7 @@
 ## 仓库结构
 
 ```
-asm-orange-tree/
+asm-orange-tree-pages/
 ├─ index.html            ← 预构建 GitHub Pages 入口（Vite 产物）
 ├─ assets/               ← 预构建 JS/CSS
 ├─ tree.bin.gz           ← 汇编生成的最终橙树流（gzip 21.3 MB → 解压 58.2 MB）
