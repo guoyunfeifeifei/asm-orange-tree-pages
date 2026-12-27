@@ -12,7 +12,7 @@ import { createEnvironment } from './environment.js';
 // Tree-only stage. Nothing here but the orange tree, its light and a shadow floor.
 const params = new URLSearchParams(location.search);
 const qp = (k, d = null) => (params.has(k) ? params.get(k) : d);
-const TREE_URL = qp('tree', 'tree.bin.gz?edition=1');
+const TREE_URL = qp('tree', 'tree.manifest.json?edition=1');
 const FREEZE = qp('freeze') === '1';
 const VIEW_IDS = ['hero', 'canopy', 'fruit', 'blossom'];
 

@@ -1,6 +1,7 @@
 # 橙序 ORANGEA · 一棵长在汇编里的橙树
 
-**🌐 在线观看 GitHub Pages：<https://guoyunfeifeifei.github.io/asm-orange-tree-pages/>**
+**🌐 GitHub Pages：<https://guoyunfeifeifei.github.io/asm-orange-tree-pages/>**
+**⚡ jsDelivr 镜像（同一仓库、同一份构建）：<https://cdn.jsdelivr.net/gh/guoyunfeifeifei/asm-orange-tree-pages@main/index.html>**
 
 > **只画这棵树。** 没有界面、没有文字浮层、没有草丛野花、没有远景果园，也没有任何第二主体。
 > 一棵由手写 x86-64 汇编逐顶点生成的瓦伦西亚甜橙，单独站在一束午后暖光里。
@@ -17,7 +18,7 @@
 
 ## 这是什么
 
-- **树的生成**：全部由手写 **x86-64 NASM 汇编**完成。完整生成器在 [`source/src/tree.asm`](source/src/tree.asm)，编译为原生 Win64 程序（无 C 运行时，只链接 `kernel32.lib`），一次运行写出 `ORANGEA1` 二进制流（原始 **58,246,000 字节**）。发布到 Pages 前再用 gzip 压成根目录的 `tree.bin.gz`（**21,310,072 字节**，36.6%），由浏览器现场解压回完整流。
+- **树的生成**：全部由手写 **x86-64 NASM 汇编**完成。完整生成器在 [`source/src/tree.asm`](source/src/tree.asm)，编译为原生 Win64 程序（无 C 运行时，只链接 `kernel32.lib`），一次运行写出 `ORANGEA1` 二进制流（原始 **58,246,000 字节**）。发布前再用 gzip 压成两个 `tree.bin.gz.p1` / `tree.bin.gz.p2` 分片（各 **10,655,036 字节**，合计 **21,310,072 字节**，36.6%）与 `tree.manifest.json`，由浏览器并行下载、拼接并现场解压回完整流。
 - **网页呈现**：[`source/src/main.js`](source/src/main.js)、[`source/src/tree.js`](source/src/tree.js)、[`source/src/shaders.js`](source/src/shaders.js) 用 WebGL2 / GLSL 只负责解码二进制、上光、着色与观察。**不生成任何植物几何。**
 - **项目中没有 Python**、没有 C 生成器、没有外部模型或烘焙贴图；构建脚本 `source/build.ps1` 仅用 PowerShell 调用 NASM 与 MSVC 链接器。
 
@@ -89,7 +90,8 @@
 asm-orange-tree-pages/
 ├─ index.html            ← 预构建 GitHub Pages 入口（Vite 产物）
 ├─ assets/               ← 预构建 JS/CSS
-├─ tree.bin.gz           ← 汇编生成的最终橙树流（gzip 21.3 MB → 解压 58.2 MB）
+├─ tree.manifest.json    ← 分片清单（rawBytes 58,246,000 · gzBytes 21,310,072）
+├─ tree.bin.gz.p1 / .p2  ← 汇编树流的 gzip 双分片（各 10.7 MB，单文件低于 CDN 20 MB 上限）
 ├─ og-cover.jpg          ← 分享封面（1200×630）
 ├─ preview/              ← 最终截图（hero / canopy / fruit / blossom / mobile）
 ├─ .nojekyll
@@ -101,7 +103,7 @@ asm-orange-tree-pages/
    ├─ src/environment.js    灯光、无缝背景、地面
    ├─ src/style.css         只有 canvas 与轻微暗角
    ├─ src/index.html        源页面（已构建进仓库根目录）
-   ├─ scripts/pack-tree.mjs gzip 打包（dev/build 前自动执行）
+   ├─ scripts/pack-tree.mjs gzip + 双分片 + manifest（dev/build 前自动执行）
    ├─ scripts/shots.mjs     确定性截图
    ├─ scripts/interaction-test.mjs  17 项交互/视觉契约检查
    ├─ build.ps1             NASM → 链接 → public/tree.bin
@@ -123,13 +125,15 @@ npm install
 .\build.ps1                          # 写出 source\public\tree.bin
 # .\build.ps1 3735928559             # 也可以换种子
 
-# 2) 重新打包站点（prebuild 会自动把 tree.bin 压成 tree.bin.gz）
+# 2) 重新打包站点（prebuild 自动把 tree.bin 压成 gzip 双分片 + manifest）
 npm run build                        # 写出 source\dist\
 
 # 3) 把构建产物同步到仓库根目录（即 GitHub Pages 根目录）
 Copy-Item .\dist\index.html ..\index.html -Force
 Copy-Item .\dist\assets ..\assets -Recurse -Force
-Copy-Item .\dist\tree.bin.gz ..\tree.bin.gz -Force
+Copy-Item .\dist\tree.manifest.json ..\tree.manifest.json -Force
+Copy-Item .\dist\tree.bin.gz.p1 ..\tree.bin.gz.p1 -Force
+Copy-Item .\dist\tree.bin.gz.p2 ..\tree.bin.gz.p2 -Force
 Copy-Item .\dist\og-cover.jpg ..\og-cover.jpg -Force
 ```
 
@@ -137,7 +141,7 @@ Copy-Item .\dist\og-cover.jpg ..\og-cover.jpg -Force
 
 ```powershell
 cd source
-npm run pack         # 首次 dev/preview 前把 public/tree.bin 压成 tree.bin.gz（会自动执行）
+npm run pack         # 首次 dev/preview 前把 public/tree.bin 压成 gzip 分片 + manifest（会自动执行）
 npm run preview      # http://127.0.0.1:4188/   （或 npm run dev → 5188）
 # 另开一个终端：
 npm run shots        # 重新生成 source/screenshots/*.png
@@ -146,7 +150,7 @@ npm test             # 17 项检查
 
 `npm test` 当前 **17/17 通过**：页面仅有全屏 canvas 且无任何文字/按钮；数据块严格为 `WOOD,LEAF,CALX,FRUT,BLOS,BUDD`；计数与几何预算吻合；默认微风与慢速环绕开启；微距机位落在汇编 `ANCH` 锚点；拖拽旋转与滚轮缩放有效；竖屏 390×844 完整入画；非空白帧采样与零控制台错误。
 
-> 首次打开会下载 21.3 MB 的 `tree.bin.gz`，浏览器现场解压并解析为 58.2 MB 的 `ORANGEA1` 流，再编译实时材质；网络通畅时数秒后出现这棵树。
+> 首次打开会并行下载两个 10.7 MB 的 gzip 分片（共 21.3 MB），拼接解压为 58.2 MB 的 `ORANGEA1` 流，再编译实时材质；网络通畅时数秒后出现这棵树。
 
 ---
 

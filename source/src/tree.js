@@ -15,21 +15,61 @@ const CHUNK_SHADOW = {
  * Parse the ORANGEA1 stream produced by build/treegen.exe and build a THREE.Group.
  * Nothing in this file generates botanical geometry: it only unpacks bytes.
  */
+async function gunzipBuffer(gzBuf) {
+  try {
+    if (typeof DecompressionStream !== 'undefined') {
+      const stream = new Response(gzBuf).body.pipeThrough(new DecompressionStream('gzip'));
+      return await new Response(stream).arrayBuffer();
+    }
+  } catch (err) {
+    console.warn('[orangEA] DecompressionStream failed, using fflate fallback', err);
+  }
+  const out = gunzipSync(new Uint8Array(gzBuf));
+  return out.buffer.slice(out.byteOffset, out.byteOffset + out.byteLength);
+}
+
+async function fetchManifestParts(manifestUrl, manifest) {
+  if (!manifest || manifest.encoding !== 'gzip-parts' || !Array.isArray(manifest.parts) || !manifest.parts.length) {
+    throw new Error('unsupported tree manifest');
+  }
+  const base = new URL(manifestUrl, location.href);
+  const parts = manifest.parts.map((p) => (typeof p === 'string' ? { file: p } : p));
+  const buffers = await Promise.all(parts.map(async (p) => {
+    const res = await fetch(new URL(p.file, base).href, { cache: 'force-cache' });
+    if (!res.ok) throw new Error('tree part ' + p.file + ' HTTP ' + res.status);
+    const buf = await res.arrayBuffer();
+    if (p.bytes && buf.byteLength !== p.bytes) throw new Error('tree part ' + p.file + ' size mismatch');
+    return buf;
+  }));
+  const total = buffers.reduce((s, b) => s + b.byteLength, 0);
+  if (manifest.gzBytes && total !== manifest.gzBytes) throw new Error('gzip stream size mismatch: ' + total);
+  const joined = new Uint8Array(total);
+  let off = 0;
+  for (const b of buffers) { joined.set(new Uint8Array(b), off); off += b.byteLength; }
+  return joined.buffer;
+}
+
+/**
+ * Load the assembly stream through a manifest (gzip parts) or directly (raw / .gz).
+ * Every byte of geometry originates in public/tree.bin, written by build/treegen.exe.
+ */
 export async function loadTreeFromUrl(url, sharedUniforms) {
   const response = await fetch(url, { cache: 'force-cache' });
-  if (!response.ok) throw new Error('tree stream HTTP ' + response.status);
-  const pathname = new URL(response.url, location.href).pathname;
+  if (!response.ok) throw new Error('tree manifest/stream HTTP ' + response.status);
+  const resolved = new URL(response.url, location.href);
+  const pathname = resolved.pathname;
   const contentEncoding = (response.headers.get('content-encoding') || '').toLowerCase();
-  const gzOnWire = /\.gz$/.test(pathname) && contentEncoding !== 'gzip';
   let buffer;
-  if (gzOnWire) {
-    // GitHub Pages stores tree.bin.gz as-is: decompress in the browser.
-    if (typeof DecompressionStream !== 'undefined' && response.body) {
-      const stream = response.body.pipeThrough(new DecompressionStream('gzip'));
-      buffer = await new Response(stream).arrayBuffer();
-    } else {
-      buffer = gunzipSync(new Uint8Array(await response.arrayBuffer())).buffer;
+  if (/\.json$/.test(pathname)) {
+    const manifest = await response.json();
+    const gzBuf = await fetchManifestParts(resolved.href, manifest);
+    const rawBuf = await gunzipBuffer(gzBuf);
+    if (manifest.rawBytes && rawBuf.byteLength !== manifest.rawBytes) {
+      throw new Error('assembled stream size mismatch: ' + rawBuf.byteLength + ' vs ' + manifest.rawBytes);
     }
+    buffer = rawBuf;
+  } else if (/\.gz$/.test(pathname) && contentEncoding !== 'gzip') {
+    buffer = await gunzipBuffer(await response.arrayBuffer());
   } else {
     buffer = await response.arrayBuffer();
   }
